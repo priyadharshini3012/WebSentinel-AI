@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebSentinel AI – Autonomous Website Investigator</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">WS</div>
+          <div>
+            <h1 class="brand-title">WebSentinel AI</h1>
+            <p class="brand-subtitle">Autonomous Website Investigator</p>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Primary Views">
+          <button type="button" class="nav-tab is-active" data-view="dashboard">Dashboard</button>
+          <button type="button" class="nav-tab" data-view="report">Full Report</button>
+          <button type="button" class="nav-tab" data-view="history">History</button>
+        </nav>
+
+        <div class="status-pill" id="backendModeBadge" title="Connection status to Flask API">
+          <span class="status-dot"></span>
+          <span id="backendModeText">Checking Mode...</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- Investigation Input Card -->
+      <section class="card launcher-card" aria-labelledby="launcherHeading">
+        <div class="launcher-header">
+          <div>
+            <h2 id="launcherHeading">Start Website Investigation</h2>
+            <p class="muted-text">
+              Enter a publicly accessible URL you own or have permission to inspect.
+              Read-only checks only — no forms are submitted or modified.
+            </p>
+          </div>
+        </div>
+
+        <form id="investigationForm" class="url-form" novalidate>
+          <div class="input-group">
+            <label for="targetUrlInput" class="sr-only">Target Website URL</label>
+            <input
+              type="url"
+              id="targetUrlInput"
+              name="targetUrl"
+              class="url-input"
+              placeholder="https://example.com"
+              autocomplete="url"
+              required
+            />
+            <button type="submit" id="startBtn" class="btn btn-primary">
+              Start Investigation
+            </button>
+          </div>
+
+          <div class="form-meta-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="authConfirmCheckbox" checked />
+              <span>I confirm I own or am authorized to inspect this public website.</span>
+            </label>
+
+            <div class="preset-chips" aria-label="Example URLs">
+              <span class="preset-label">Try sample:</span>
+              <button type="button" class="chip-btn" data-url="https://example-shop-demo.org">Demo Store</button>
+              <button type="button" class="chip-btn" data-url="https://docs-portal-demo.dev">Demo Docs</button>
+            </div>
+          </div>
+
+          <div id="formErrorBanner" class="alert alert-error hidden" role="alert"></div>
+        </form>
+      </section>
+
+      <!-- Live Agent Progress Panel -->
+      <section id="progressSection" class="card progress-card hidden" aria-live="polite">
+        <div class="section-header">
+          <div>
+            <h3>Agent Investigation Progress</h3>
+            <p id="progressSubtitle" class="muted-text">Initializing autonomous agent...</p>
+          </div>
+          <span id="progressPercentBadge" class="badge badge-info">0%</span>
+        </div>
+
+        <div class="progress-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBarTrack">
+          <div class="progress-bar-fill" id="progressBarFill"></div>
+        </div>
+
+        <ol class="pipeline-steps" id="pipelineStepsList"></ol>
+      </section>
+
+      <!-- VIEW 1: DASHBOARD -->
+      <section id="view-dashboard" class="view-panel">
+        <!-- Empty State (shown before first scan or loaded report) -->
+        <div id="dashboardEmptyState" class="card empty-state">
+          <div class="empty-icon" aria-hidden="true">&#128269;</div>
+          <h3>Ready to Investigate</h3>
+          <p class="muted-text">
+            Enter a website URL above and click <strong>Start Investigation</strong> to run discovery,
+            technical inspection, browser checks, and evidence-based AI diagnosis.
+          </p>
+        </div>
+
+        <!-- Active Investigation Results -->
+        <div id="dashboardResults" class="hidden">
+          <!-- Website Overview & KPI Cards -->
+          <section class="card overview-card" aria-labelledby="overviewHeading">
+            <div class="section-header">
+              <div>
+                <h3 id="overviewHeading">Website Overview</h3>
+                <p id="overviewTargetUrl" class="mono-url"></p>
+              </div>
+              <div class="overview-meta">
+                <span id="overviewStatusBadge" class="badge badge-success">Completed</span>
+                <span id="overviewTimestamp" class="muted-text"></span>
+              </div>
+            </div>
+
+            <div class="kpi-grid" id="kpiGrid"></div>
+
+            <div class="summary-callout" id="agentExecutiveSummary"></div>
+          </section>
+
+          <!-- Issue Summary & Evidence Cards -->
+          <section class="card issues-card" aria-labelledby="issuesHeading">
+            <div class="section-header wrap-header">
+              <div>
+                <h3 id="issuesHeading">Detected Issues &amp; Evidence</h3>
+                <p class="muted-text">
+                  Observed facts from inspection tools are separated from AI-generated hypotheses.
+                </p>
+              </div>
+
+              <div class="severity-filters" id="severityFilters" role="group" aria-label="Filter by severity"></div>
+            </div>
+
+            <div id="evidenceCardsContainer" class="evidence-list"></div>
+          </section>
+
+          <!-- Pages Inspected Breakdown -->
+          <section class="card pages-card" aria-labelledby="pagesHeading">
+            <div class="section-header">
+              <div>
+                <h3 id="pagesHeading">Pages Inspected</h3>
+                <p class="muted-text">Crawled internal pages, HTTP status codes, and page-level checks.</p>
+              </div>
+            </div>
+
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>URL</th>
+                    <th>HTTP Status</th>
+                    <th>Title</th>
+                    <th>Load Time</th>
+                    <th>Issues Found</th>
+                  </tr>
+                </thead>
+                <tbody id="pagesTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- VIEW 2: FULL REPORT -->
+      <section id="view-report" class="view-panel hidden" aria-labelledby="reportViewHeading">
+        <div class="card">
+          <div class="section-header wrap-header no-print">
+            <div>
+              <h2 id="reportViewHeading">Structured Investigation Report</h2>
+              <p class="muted-text">Complete printable report separating verified evidence from AI hypotheses.</p>
+            </div>
+            <div class="action-row">
+              <button type="button" id="copyMarkdownBtn" class="btn btn-secondary">Copy Markdown</button>
+              <button type="button" id="printReportBtn" class="btn btn-primary">Print / Save PDF</button>
+            </div>
+          </div>
+
+          <div id="reportCopyFeedback" class="alert alert-success hidden no-print" role="status"></div>
+          <div id="fullReportContainer" class="report-document"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: INVESTIGATION HISTORY -->
+      <section id="view-history" class="view-panel hidden" aria-labelledby="historyViewHeading">
+        <div class="card">
+          <div class="section-header wrap-header">
+            <div>
+              <h2 id="historyViewHeading">Previous Investigations</h2>
+              <p class="muted-text">Review past scans and open their full diagnostic reports.</p>
+            </div>
+            <button type="button" id="refreshHistoryBtn" class="btn btn-secondary">Refresh History</button>
+          </div>
+
+          <div id="historyContainer"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer no-print">
+      <div class="footer-inner">
+        <span>WebSentinel AI &bull; Read-Only Autonomous Website Investigator</span>
+        <span id="footerModeNote" class="muted-text"></span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

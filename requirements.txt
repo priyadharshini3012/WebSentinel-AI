@@ -1,0 +1,16 @@
+# Web Framework & Environment
+Flask>=3.0.0,<4.0.0
+python-dotenv>=1.0.1,<2.0.0
+
+# HTTP Inspection & HTML Parsing
+requests>=2.32.0,<3.0.0
+beautifulsoup4>=4.12.3,<5.0.0
+
+# Read-Only Browser Automation
+playwright>=1.49.0,<2.0.0
+
+# Google Gemini AI SDK (Official)
+google-genai>=1.0.0,<2.0.0
+
+# Testing
+pytest>=8.3.0,<9.0.0
