@@ -1,304 +1,287 @@
 # WebSentinel AI
-### Autonomous Website Investigation & Intelligence Platform
+### Evidence-Driven AI Website Investigation
 
-> A bounded AI-agent system that investigates website issues, collects verifiable evidence, and generates actionable technical reports.
+[![Python](https://img.shields.io/badge/Python-Backend-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Flask](https://img.shields.io/badge/Flask-API-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
+[![SQLite](https://img.shields.io/badge/SQLite-Storage-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![Google Gemini](https://img.shields.io/badge/Google_Gemini-AI_Analysis-8E75B2?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![Playwright](https://img.shields.io/badge/Playwright-Browser_Inspection-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev/)
 
-| Project | Details |
+> A read-only website investigation system that combines deterministic inspection tools with bounded AI reasoning to identify website issues, collect evidence, and produce actionable reports.
+
+---
+
+## Contents
+
+- [1. Project Overview](#1-project-overview)
+- [2. Problem Statement](#2-problem-statement)
+- [3. Core Capabilities](#3-core-capabilities)
+- [4. Technology Stack](#4-technology-stack)
+- [5. System Architecture](#5-system-architecture)
+- [6. AI Agent Architecture](#6-ai-agent-architecture)
+- [7. Investigation Lifecycle](#7-investigation-lifecycle)
+- [8. Tool Selection and Decision Logic](#8-tool-selection-and-decision-logic)
+- [9. Browser Inspection](#9-browser-inspection)
+- [10. Evidence and AI Analysis](#10-evidence-and-ai-analysis)
+- [11. Gemini Integration and Usage Controls](#11-gemini-integration-and-usage-controls)
+- [12. Data Model](#12-data-model)
+- [13. API Reference](#13-api-reference)
+- [14. Security Design](#14-security-design)
+- [15. Error Handling and Fallback Behaviour](#15-error-handling-and-fallback-behaviour)
+- [16. Engineering Decisions and Trade-offs](#16-engineering-decisions-and-trade-offs)
+- [17. Current Limitations](#17-current-limitations)
+
+---
+
+## 1. Project Overview
+
+**WebSentinel AI** investigates publicly accessible websites using a combination of conventional web inspection and AI-assisted reasoning.
+
+Rather than returning only a list of technical errors, the system gathers observable evidence, performs targeted follow-up checks, and uses Google Gemini to help explain potential causes and recommend fixes.
+
+The application is designed around three principles:
+
+| Principle | Design approach |
 |---|---|
-| **Project Name** | WebSentinel AI |
-| **Category** | AI Agent Engineering / Web Intelligence |
-| **Backend** | Python, Flask |
-| **Frontend** | HTML, CSS, Vanilla JavaScript |
-| **AI Engine** | Google Gemini |
-| **Database** | SQLite |
-| **Browser Automation** | Playwright |
-| **Inspection** | BeautifulSoup |
-| **Architecture** | Modular, tool-based agent system |
+| Evidence first | Inspection tools establish factual findings before AI analysis. |
+| Bounded autonomy | The agent can choose only from registered, read-only tools and has a capped execution loop. |
+| Safe inspection | URL validation, redirect checks, response-size limits, and read-only browser inspection reduce risk to the target website. |
+
+## 2. Problem Statement
+
+Traditional automated website checkers commonly rely on fixed scripts, such as HTTP status checks or HTML validation, and return raw error lists. This approach may not adequately:
+
+- Connect a broken link to its referring page and a potentially valid replacement route.
+- Inspect JavaScript-rendered UI issues alongside static HTML checks.
+- Explain why a defect may have occurred while distinguishing verified observations from possible explanations.
+
+WebSentinel AI addresses these gaps through deterministic, read-only inspection tools combined with a bounded LLM reasoning loop.
+
+## 3. Core Capabilities
+
+| Capability | What the system does |
+|---|---|
+| Website crawling | Discovers pages using breadth-first crawling within configured page and depth limits. |
+| Static inspection | Checks HTTP responses, links, images, metadata, content, and accessibility-related signals. |
+| Broken-link investigation | Examines the referring link and searches for similar valid routes on the same website. |
+| Browser inspection | Uses headless Chromium to inspect selected rendered pages and DOM-level signals. |
+| AI-assisted diagnosis | Uses Gemini to generate possible explanations and recommended fixes from collected observations. |
+| Evidence-aware reporting | Separates observed facts from AI-generated hypotheses. |
+| Investigation history | Stores investigation metadata and reports in SQLite. |
+| Live progress | Makes investigation progress available to the frontend through API polling. |
+
+## 4. Technology Stack
+
+| Area | Technologies |
+|---|---|
+| Backend | Python, Flask |
+| Frontend | HTML, CSS, Vanilla JavaScript |
+| Database | SQLite |
+| AI integration | Google Gemini, `google-genai` SDK |
+| Static inspection | Requests, BeautifulSoup (BS4) |
+| Browser inspection | Playwright, headless Chromium |
+| Configuration | `python-dotenv` |
+| Similar-route matching | Python `difflib` |
 
 ---
 
-# 01. Engineering Overview
+## 5. System Architecture
 
-## The Problem
-
-Traditional website monitoring tools primarily rely on predefined rules and static checks. They can identify errors but often fail to explain the underlying causes or provide useful investigation context.
-
-Common limitations include:
-
-- Broken-link detection without meaningful investigation of replacement routes.
-- Limited inspection of JavaScript-rendered website elements.
-- Raw error reports without contextual explanations.
-- AI-generated conclusions that may mix assumptions with verified findings.
-
-## The Solution
-
-WebSentinel AI combines deterministic website inspection with a bounded AI reasoning loop.
-
-It performs read-only website investigations, collects technical evidence, uses Gemini to analyse findings, and generates structured reports containing:
-
-- Verified technical observations.
-- Possible explanations for detected issues.
-- Recommended corrective actions.
-- Evidence and uncertainty separation.
-
-**Core engineering principle:** AI assists with diagnosis; deterministic inspection remains the source of technical facts.
-
----
-
-# 02. System Architecture
-
-WebSentinel AI uses a modular six-layer architecture.
+WebSentinel AI uses a modular, six-layer architecture. The security and inspection modules support the agent's investigation process, while the API and persistence layers connect the application to its frontend and stored results.
 
 ```mermaid
 flowchart TB
-    U["User"]
-    F["Presentation Layer<br/>HTML · CSS · JavaScript"]
-    A["API Layer<br/>Flask REST Endpoints"]
-    G["Agent Layer<br/>Investigation Orchestrator"]
-    S["Security Layer<br/>URL Validation · SSRF Guard"]
-    I["Inspection Layer<br/>HTTP · BeautifulSoup · Playwright"]
-    D["Persistence Layer<br/>SQLite Database"]
-    AI["Gemini Client<br/>AI Reasoning & Analysis"]
+    UI["Presentation Layer<br/>HTML · CSS · Vanilla JS"]
+    API["API Layer<br/>Flask routes · JSON responses"]
+    AGENT["Agent Layer<br/>InvestigationOrchestrator · AgentToolkit<br/>GeminiClient · Report Builder"]
+    subgraph SUPPORT["Investigation Support"]
+        SEC["Security Layer<br/>URL validation · Safe redirects<br/>Robots policy"]
+        INS["Inspection Layer<br/>HTTP / HTML inspection<br/>Read-only browser inspection"]
+    end
+    DB["Persistence Layer<br/>SQLite · Investigation records"]
 
-    U --> F
-    F <-->|"JSON / HTTP"| A
-    A --> G
-    G --> S
-    S --> I
-    G <-->|"Bounded AI calls"| AI
-    G --> D
-    D --> A
+    UI <-->|"REST · JSON over HTTP"| API
+    API --> AGENT
+    AGENT --> SEC
+    AGENT --> INS
+    AGENT --> DB
+    API <--> DB
+
+    classDef presentation fill:#E8F1FF,stroke:#3974C6,color:#17345C,stroke-width:1.5px
+    classDef api fill:#E7F7F2,stroke:#269477,color:#124B3C,stroke-width:1.5px
+    classDef agent fill:#F1EAFE,stroke:#8960C7,color:#38205F,stroke-width:1.5px
+    classDef security fill:#FFF2E2,stroke:#D78B35,color:#68400F,stroke-width:1.5px
+    classDef inspection fill:#E8F7FA,stroke:#318DA0,color:#164C57,stroke-width:1.5px
+    classDef persistence fill:#FCEBF0,stroke:#C75D7D,color:#63283B,stroke-width:1.5px
+
+    class UI presentation
+    class API api
+    class AGENT agent
+    class SEC security
+    class INS inspection
+    class DB persistence
 ```
 
-## Layer Responsibilities
+### Layer responsibilities
 
-| Layer | Responsibility |
-|---|---|
-| Presentation | User interaction, investigation progress, evidence cards and reports |
-| API | Request validation, investigation creation and report retrieval |
-| Agent | Investigation orchestration, tool selection and diagnosis |
-| Security | URL validation, SSRF prevention, redirect checks and robots policy |
-| Inspection | HTTP crawling, HTML analysis and browser-based inspection |
-| Persistence | Investigation metadata, findings and reports stored in SQLite |
+| Layer | Main responsibility | Implementation location |
+|---|---|---|
+| Presentation | URL input, live polling, evidence cards, reports, and history | `frontend/index.html`, `css/`, `js/` |
+| API | Exposes application endpoints and handles requests | `backend/api/routes.py`, `backend/__init__.py` |
+| Agent | Coordinates investigation, tool selection, AI interaction, and report creation | `backend/agent/` |
+| Security | Validates public URLs, redirects, and crawling policy | `backend/security/` |
+| Inspection | Performs HTTP/HTML and rendered-browser checks | `backend/inspector/` |
+| Persistence | Stores investigation metadata, findings, and reports | `backend/storage/database.py` |
 
 ---
 
-# 03. Agent Architecture
+## 6. AI Agent Architecture
 
-The core of WebSentinel AI is its `InvestigationOrchestrator`.
+The agent is implemented without an external orchestration framework such as LangChain. This keeps the execution flow explicit and makes tool usage, progress, and execution limits easier to inspect.
 
-Rather than providing unrestricted execution access to an LLM, the system exposes a controlled collection of predefined Python tools.
-
-## Core Components
+### Main components
 
 | Component | Responsibility |
 |---|---|
-| `InvestigationOrchestrator` | Coordinates investigation lifecycle |
-| `AgentToolkit` | Exposes permitted inspection tools |
-| `GeminiClient` | Handles structured AI requests |
-| `report_builder` | Combines observations and AI analysis |
+| `InvestigationOrchestrator` — `backend/agent/orchestrator.py` | Coordinates the scan lifecycle and emits progress updates (`0..5`) for the frontend progress bar. |
+| `AgentToolkit` — `backend/agent/tools.py` | Exposes registered read-only tools and records an auditable `agent_trace`. |
+| `GeminiClient` — `backend/agent/gemini_client.py` | Wraps the `google-genai` SDK and requests structured JSON responses. |
+| `report_builder` — `backend/agent/report_builder.py` | Combines tool observations with AI hypotheses or deterministic fallback guidance. |
 
-## Agent Tools
-
-The agent toolkit includes:
-
-1. `crawl_and_inspect_site`
-2. `investigate_broken_links`
-3. `run_browser_inspection`
-4. `finalize_report`
-
-The available tool actions are restricted and designed for read-only investigation.
-
-## Why a Bounded Agent?
-
-- Prevents unrestricted shell or code execution.
-- Limits repeated tool calls.
-- Makes agent decisions easier to inspect and debug.
-- Provides predictable API usage.
-- Maintains an auditable investigation trace.
-
----
-
-# 04. Investigation Workflow
-
-The investigation follows a controlled sequence.
+### Agent interaction model
 
 ```mermaid
 flowchart TD
-    A["Submit Website URL"] --> B["Validate URL & DNS"]
-    B --> C{"URL Safe?"}
-    C -->|No| D["Reject Request"]
-    C -->|Yes| E["HTTP Site Inspection"]
-    E --> F["Collect Technical Findings"]
-    F --> G["Agent Decision Loop"]
-    G --> H{"Next Action"}
-    H -->|Inspect Links| I["Broken Link Investigation"]
-    H -->|Browser Check| J["Playwright Inspection"]
-    H -->|Finish| K["Generate Report"]
-    I --> G
-    J --> G
-    K --> L["Gemini Analysis / Fallback"]
-    L --> M["Save to SQLite"]
-    M --> N["Display Final Report"]
+    START([Investigation starts])
+    ORCH["InvestigationOrchestrator"]
+    ACTIONS["AgentToolkit<br/>Available read-only actions"]
+    PLAN["GeminiClient<br/>Select next permitted action"]
+    TOOL["Execute selected inspection tool"]
+    OBS["Update findings summary and agent trace"]
+    DONE{"Finalize report<br/>or step limit reached?"}
+    ANALYZE["Analyze findings"]
+    BUILD["Report builder"]
+    SAVE[("SQLite")]
+    END([Report available])
+
+    START --> ORCH --> ACTIONS --> PLAN --> TOOL --> OBS --> DONE
+    DONE -->|No| ACTIONS
+    DONE -->|Yes| ANALYZE --> BUILD --> SAVE --> END
 ```
 
-## Investigation Stages
+The decision loop is bounded by `MAX_AGENT_STEPS`. The agent does not receive unrestricted shell or code execution; it selects from registered tools.
 
-**Stage 1 – URL Validation**
+## 7. Investigation Lifecycle
 
-- Validates URL syntax.
-- Resolves DNS records.
-- Rejects unsafe destinations before inspection.
+The investigation follows a controlled sequence from URL validation to report persistence.
 
-**Stage 2 – Website Discovery**
+```mermaid
+flowchart TD
+    A([User submits website URL])
+    B["1 · URL and policy validation<br/>validate_public_url()"]
+    C["2 · Site discovery and static checks<br/>HTTP, links, images, metadata,<br/>content and accessibility signals"]
+    D["3 · Bounded agent decision loop<br/>Select permitted follow-up tools"]
+    E["4 · AI evidence analysis<br/>Possible explanations and fixes"]
+    F["5 · Report assembly<br/>Facts and hypotheses kept distinct"]
+    G[("Save investigation in SQLite")]
+    H([Report and history available])
 
-- Fetches website pages.
-- Reads `robots.txt`.
-- Performs bounded breadth-first crawling.
-- Collects HTTP, link, image, metadata, content and accessibility findings.
+    A --> B --> C --> D --> E --> F --> G --> H
+```
 
-**Stage 3 – Autonomous Investigation**
+### Workflow details
 
-The agent evaluates collected findings and chooses from permitted tools.
+1. **URL and policy validation:** `validate_public_url()` validates URL syntax and DNS resolution before crawling begins.
+2. **Site discovery and static checks:** `HttpSiteInspector` loads `/robots.txt`, performs breadth-first crawling up to `MAX_PAGES` and `MAX_CRAWL_DEPTH`, and checks HTTP responses, links, images, metadata, content, and accessibility-related signals.
+3. **Autonomous decision loop:** Up to `MAX_AGENT_STEPS`, the agent lists permitted actions, asks Gemini to select the next action based on the findings summary, and executes the selected registered tool. A deterministic fallback policy is used when Gemini is unavailable or over quota.
+4. **AI evidence analysis:** Gemini receives compact factual JSON observations and produces possible explanations, recommended fixes, evidence-versus-uncertainty information, and an executive summary.
+5. **Report assembly and persistence:** `build_final_report()` combines factual observations with hypotheses and saves the completed report to SQLite.
 
-Execution is restricted by `MAX_AGENT_STEPS`.
+## 8. Tool Selection and Decision Logic
 
-**Stage 4 – AI Analysis**
+The agent uses a bounded action space instead of unrestricted execution.
 
-Gemini analyses factual observations and generates possible explanations and recommended fixes.
+### Registered investigation tools
 
-**Stage 5 – Report Generation**
+- `crawl_and_inspect_site`
+- `investigate_broken_links`
+- `run_browser_inspection`
 
-The report builder combines inspection results and AI analysis, then stores the investigation in SQLite.
+The toolkit also supports report finalization through the agent's `finalize_report` decision.
 
----
+### Broken-link follow-up
 
-# 05. AI Decision-Making & Tool Selection
+When HTTP inspection identifies a `404` or broken internal link, `investigate_broken_link()` examines:
 
-The AI agent does not directly control the browser or execute arbitrary commands.
+1. The referring page's exact `<a href>` snippet.
+2. Potential URL syntax anomalies, including duplicate slashes, whitespace, and mixed case.
+3. Similar valid (`2xx`/`3xx`) routes discovered on the same site, using `difflib.get_close_matches`.
 
-Instead, it operates through predefined inspection functions.
+This follow-up provides context around the broken link instead of reporting only its status code.
 
-## Decision Strategy
+## 9. Browser Inspection
 
-1. Receive the current findings summary.
-2. Retrieve permitted actions.
-3. Ask Gemini to select the next action.
-4. Execute the selected inspection tool.
-5. Record the result in the agent trace.
-6. Continue until the investigation is complete or the step limit is reached.
+`ReadOnlyBrowserInspector` (`backend/inspector/browser_inspector.py`) uses Playwright's synchronous Python API with headless Chromium.
 
-## Broken-Link Investigation
+### Inspection boundaries
 
-When a broken internal link is detected, the system examines:
-
-- The referring page.
-- The original anchor element.
-- URL formatting anomalies.
-- Similar valid routes discovered on the same website.
-
-`difflib.get_close_matches` helps identify potentially similar routes.
-
-This allows the report to provide more context than a basic HTTP error list.
-
----
-
-# 06. Browser Inspection Architecture
-
-The browser inspection component uses Playwright with headless Chromium.
-
-**Component:** `ReadOnlyBrowserInspector`
-
-## Inspection Strategy
-
-- Opens selected website pages.
-- Waits for DOM content to load.
-- Examines rendered DOM elements.
-- Identifies placeholder links and unlabeled buttons.
-- Records browser inspection observations.
-
-## Read-Only Design
-
-The browser inspector avoids interacting with website controls.
-
-It does not submit forms, click buttons or intentionally modify website state.
-
-## Resource Protection
-
-- Inspects up to four eligible HTTP 2xx/3xx pages.
-- Validates browser sub-resource requests.
-- Blocks unsafe private and loopback destinations.
-- Keeps browser execution bounded.
-
----
-
-# 07. Evidence & AI Reasoning Separation
-
-One of the central design decisions is separating verified observations from AI-generated hypotheses.
-
-## Evidence Model
-
-| Verified Observations | AI Analysis |
+| Control | Implementation |
 |---|---|
-| Affected URL | Possible explanation |
-| Observed HTTP result | Recommended fix |
-| Inspection evidence | Diagnostic interpretation |
-| Follow-up check | Executive summary |
+| Read-only navigation | Uses `page.goto(..., wait_until="domcontentloaded")` and read-only `page.evaluate(...)` DOM queries. |
+| No interaction with target controls | Does not fill inputs, click submit buttons, or modify cookies or storage. |
+| Sub-resource validation | Uses `context.route("**/*", ...)` to validate requests for scripts, images, redirects, and other resources. |
+| Private-network blocking | Aborts requests that fail `validate_public_url()`; `data:` and `blob:` URIs are allowed. |
+| Bounded browser workload | Inspects up to four HTTP `2xx`/`3xx` pages per scan. |
 
-### Evidence Collection
+The browser inspection is intended to surface rendered-page signals while avoiding actions that could change the state of the target website.
 
-The HTTP inspector and browser inspector provide factual observations.
+## 10. Evidence and AI Analysis
 
-### AI Interpretation
+A central design goal is to prevent AI-generated explanations from being presented as verified scan results.
 
-Gemini analyses the collected observations and generates possible explanations.
+### Separation of facts and hypotheses
 
-### Why This Matters
+| Report field | Source | Meaning |
+|---|---|---|
+| `affected_url` | Inspection tools | URL associated with the finding. |
+| `observed_result` | Inspection tools | What the inspection actually observed. |
+| `evidence` | Inspection tools | Supporting observation or evidence. |
+| `followup_check` | Inspection tools | Follow-up check performed or recorded. |
+| `possible_explanation` | Gemini or fallback guidance | A possible reason for the observed issue. |
+| `recommended_fix` | Gemini or fallback guidance | Suggested remediation. |
 
-LLM output can contain incorrect assumptions.
-
-Separating facts from hypotheses makes the generated reports easier to evaluate and reduces the risk of presenting AI suggestions as confirmed technical defects.
+The factual fields are populated exclusively by `HttpSiteInspector` and `ReadOnlyBrowserInspector`. AI-generated explanations and recommendations are kept separate and displayed in the UI's **AI Analysis (Hypotheses & Fix)** panel.
 
 ---
 
-# 08. Gemini Integration
+## 11. Gemini Integration and Usage Controls
 
-WebSentinel AI integrates Google's Gemini through the official `google-genai` Python SDK.
+WebSentinel AI uses the official `google-genai` Python SDK.
 
-## Integration Design
-
-- Structured JSON responses.
-- Backend-only API key configuration.
-- Environment-based secret management.
-- Bounded AI request execution.
-- Deterministic fallback guidance.
-
-## API Key Protection
-
-The API key is loaded through `python-dotenv` and backend configuration.
-
-The health endpoint exposes only whether Gemini is configured, not the actual key.
-
-## Cost & Quota Management
-
-| Control | Purpose |
+| Item | Current design |
 |---|---|
-| `MAX_AI_CALLS_PER_SCAN` | Limits AI calls per investigation |
-| `calls_used` | Tracks request usage |
-| HTTP 429 handling | Detects quota exhaustion |
-| Fallback guidance | Allows reports without further AI requests |
+| Default model | `gemini-3.5-flash-lite` |
+| Response format | Structured JSON using `response_mime_type="application/json"` |
+| API key handling | Loaded on the backend through `python-dotenv` and `Config.from_env()` |
+| Health endpoint | Returns only a `gemini_configured` boolean, never the API key |
+| Default AI-call cap | `MAX_AI_CALLS_PER_SCAN`, default `6` |
+| Quota handling | HTTP `429` / `RESOURCE_EXHAUSTED` stops further AI calls for that scan |
 
-If Gemini is unavailable or the quota is exhausted, the system can use deterministic fallback guidance.
+### Cost and quota control
+
+- `calls_used` is incremented before each SDK request.
+- AI calls are hard-capped by `MAX_AI_CALLS_PER_SCAN`.
+- When quota is exhausted, the scan records `status = "quota_exhausted"`.
+- No paid fallback is triggered after quota exhaustion.
+- Deterministic fallback guidance remains available so the investigation can still produce a useful report.
 
 ---
 
-# 09. Database Architecture
+## 12. Data Model
 
-WebSentinel AI uses SQLite for investigation persistence.
+Investigation records are stored in SQLite, managed by `InvestigationDatabase` in `backend/storage/database.py`.
 
-**Database component:** `InvestigationDatabase`
-
-## Investigation Schema
+### `investigations` table
 
 ```sql
 CREATE TABLE IF NOT EXISTS investigations (
@@ -313,162 +296,80 @@ CREATE TABLE IF NOT EXISTS investigations (
 );
 ```
 
-## Data Management
-
-The database stores:
-
-- Investigation identifiers.
-- Target website URLs.
-- Investigation timestamps.
-- Execution status.
-- Issue counts.
-- Findings and final reports.
-- Error information.
-
-Live investigation progress is maintained through the in-memory scan manager, while completed investigation records are persisted in SQLite.
-
----
-
-# 10. REST API Design
-
-The Flask backend exposes REST endpoints for frontend communication.
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/` | Serves the frontend |
-| GET | `/api/health` | Checks backend and Gemini readiness |
-| POST | `/api/investigations` | Creates an investigation |
-| GET | `/api/investigations/<id>` | Retrieves investigation progress or report |
-| GET | `/api/investigations` | Lists previous investigations |
-
-## Request Lifecycle
-
-1. Frontend submits the target URL.
-2. Flask validates the request.
-3. Investigation starts asynchronously.
-4. Frontend polls the investigation endpoint.
-5. Backend returns progress or the final report.
-
----
-
-# 11. Security Architecture
-
-Security is incorporated into the inspection pipeline rather than treated as an additional feature.
-
-## SSRF Protection
-
-`validate_public_url()` checks:
-
-- URL scheme and syntax.
-- Embedded credentials.
-- Localhost and restricted hostnames.
-- Private and loopback IP addresses.
-- IPv4 and IPv6 DNS resolution.
-- Non-global destination addresses.
-
-## Redirect Protection
-
-`safe_fetch()`:
-
-- Disables automatic redirects.
-- Validates each redirect destination.
-- Limits redirect hops to five.
-- Streams responses.
-- Enforces a maximum response size.
-
-## Robots Policy & Rate Limiting
-
-The crawler retrieves and respects `robots.txt` and applies a delay between page requests.
-
-## Frontend XSS Protection
-
-The report renderer uses safe DOM creation methods such as:
-
-- `document.createElement()`
-- `.textContent`
-
-This prevents inspected website content from being interpreted as executable HTML in the dashboard.
-
----
-
-# 12. Error Handling & Resilience
-
-The system is designed to handle inspection failures without unnecessarily terminating the entire investigation.
-
-| Scenario | Handling |
+| Column | Purpose |
 |---|---|
-| Invalid URL | Rejects request with HTTP 400 |
-| Unsafe destination | Blocks inspection |
-| Network timeout | Records inspection finding |
-| HTTP 4xx / 5xx | Preserves technical observation |
-| Playwright unavailable | Provides browser diagnostic note |
-| Gemini unavailable | Uses deterministic fallback |
-| Gemini quota exhausted | Stops additional AI calls |
-
-This approach allows the application to generate useful reports even when some components are unavailable.
+| `id` | Unique investigation identifier. |
+| `target_url` | Website submitted for investigation. |
+| `scan_date` | Investigation date and time value. |
+| `status` | Current or final investigation status. |
+| `issues_count` | Number of issues recorded. |
+| `findings_json` | Serialized findings data. |
+| `report_json` | Serialized final report. |
+| `error_message` | Error information when applicable. |
 
 ---
 
-# 13. Engineering Decisions & Trade-offs
+## 13. API Reference
 
-| Decision | Engineering Reason |
+The Flask backend exposes the following endpoints.
+
+| Method | Endpoint | Purpose | Response codes |
+|---|---|---|---|
+| `GET` | `/` | Serves `frontend/index.html`. | `200` |
+| `GET` | `/api/health` | Returns backend health, Gemini readiness, and configured limits. | `200` |
+| `POST` | `/api/investigations` | Validates a URL and launches an asynchronous investigation thread. | `202`, `400` |
+| `GET` | `/api/investigations/<id>` | Returns live progress (in-memory) or a stored report (SQLite). | `200`, `404` |
+| `GET` | `/api/investigations` | Lists past investigations ordered by `scan_date DESC`. | `200` |
+
+The frontend communicates with these endpoints through REST requests using JSON over HTTP.
+
+## 14. Security Design
+
+Security controls are applied to URL validation, fetching, browser sub-resources, crawling behaviour, and dashboard rendering.
+
+| Area | Control |
 |---|---|
-| Flask + Vanilla JS | Lightweight frontend/backend separation |
-| SQLite | Simple persistent storage for a local application |
-| Bounded agent tools | Controlled execution and predictable behaviour |
-| Gemini structured output | Consistent machine-readable AI responses |
-| In-memory scan manager | Fast live progress updates |
-| Read-only browser inspection | Avoids accidental interaction with target websites |
-| Deterministic fallback | Maintains report generation when AI is unavailable |
+| SSRF prevention | `validate_public_url()` blocks missing or unsupported HTTP/HTTPS schemes, embedded credentials, `localhost`, `.local` and `.internal` hosts, and non-global IPv4/IPv6 addresses. |
+| DNS validation | Rejects domains whose DNS A/AAAA records resolve to non-global IP addresses. |
+| Redirect safety | `safe_fetch()` disables automatic redirects and manually validates each `Location` hop, with a maximum of five hops. |
+| Response-size safety | Responses are streamed and aborted above `MAX_RESPONSE_BYTES` (2 MB by default). |
+| Robots policy | `RobotsPolicy` fetches and obeys `/robots.txt`. |
+| Request pacing | `RATE_LIMIT_DELAY_SECONDS` pauses between page fetches. |
+| Browser sub-resources | Playwright routing validates resource and redirect requests before allowing them. |
+| Dashboard XSS safety | `frontend/js/renderer.js` creates DOM nodes with `document.createElement` and inserts inspected content through `.textContent`, rather than treating it as HTML. |
 
-The system prioritises controlled execution, evidence quality and resource management over unrestricted automation.
+## 15. Error Handling and Fallback Behaviour
 
----
+| Situation | Application behaviour |
+|---|---|
+| Invalid or unsafe URL | Fails fast with `400 Bad Request` and a diagnostic reason. |
+| Network timeout or target `4xx`/`5xx` response | Records the result as an inspection finding instead of crashing the crawl. |
+| Missing Playwright browser binaries | Degrades gracefully and records a descriptive `browser_note`. |
+| Browser navigation error | Records a descriptive browser note. |
+| Gemini not configured | Uses deterministic fallback guidance. |
+| Gemini quota exhausted | Stops further AI calls for that scan and uses fallback guidance. |
 
-# 14. Limitations & Future Improvements
+The fallback path helps keep the inspection and reporting workflow usable when AI analysis is unavailable.
 
-## Current Limitations
+## 16. Engineering Decisions and Trade-offs
 
-**DNS Rebinding Window**
+| Decision | Reasoning |
+|---|---|
+| Flask serves the Vanilla JS frontend | Keeps the frontend and backend together without introducing Node.js or separate CORS configuration for this application. REST JSON keeps the interface decoupled. |
+| In-memory `scan_manager` with SQLite persistence | Supports fast live progress updates without repeatedly writing every polling update to the database, while retaining investigation records. |
+| Deterministic fallback planner and guidance | Allows scans to remain demonstrable and useful when Gemini is unavailable or the free-tier quota is exhausted. |
+| Read-only DOM heuristics instead of clicking live controls | Avoids triggering state-changing actions such as delete or checkout while still identifying signals such as placeholder links (`href="#"`) and unlabeled buttons. |
+| Explicit agent tools instead of an orchestration framework | Keeps the tool loop visible, bounded, and straightforward to debug. |
 
-DNS validation occurs before requests, but the HTTP client performs its own connection afterwards. Stronger IP pinning and connection-level validation would further improve protection.
+## 17. Current Limitations
 
-**JavaScript-Heavy Applications**
+The following are known limitations of the current implementation, not claims of production-grade coverage.
 
-Browser inspection is limited to four eligible routes per investigation.
-
-**Single-Process Execution**
-
-The current in-memory scan manager and background-thread approach is intended for local demonstration and is not designed for multi-worker production deployment.
-
-## Future Improvements
-
-- Distributed background task processing.
-- Stronger connection-level SSRF protection.
-- Configurable browser inspection limits.
-- More advanced evidence correlation.
-- Expanded investigation and reporting capabilities.
-- Improved monitoring and observability.
-
----
-
-# 15. Final Engineering Summary
-
-WebSentinel AI demonstrates an approach to combining traditional website inspection with controlled AI-agent reasoning.
-
-Its architecture emphasises:
-
-- Modular software design.
-- Tool-based agent orchestration.
-- Evidence-driven AI analysis.
-- Secure read-only inspection.
-- Bounded API usage.
-- Persistent investigation reporting.
-
-**Design Philosophy**
-
-> Deterministic tools establish what happened. AI helps investigate why it may have happened. The final report keeps those two responsibilities separate.
+1. **DNS rebinding window:** Initial URLs and redirect hops are resolved before requests, but Python `requests` makes its own socket connection afterward. Pinning resolved IPs with custom SNI adapters remains future hardening work.
+2. **Limited browser coverage:** Only up to four discovered `2xx`/`3xx` pages are opened in Playwright per scan to keep execution time bounded. JavaScript-heavy single-page applications may require broader browser coverage.
+3. **Single-process background execution:** The current in-memory scan manager and background threads suit local portfolio demonstrations. A multi-worker production deployment would require an external task queue.
 
 ---
 
-*WebSentinel AI — Investigate. Understand. Improve.*
+<sub>WebSentinel AI · System Design Document · Technical implementation and architecture</sub>
+
